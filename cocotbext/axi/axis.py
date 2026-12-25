@@ -407,6 +407,8 @@ class AxiStreamPause:
         self._pause = val
 
     def set_pause_generator(self, generator=None):
+        had_generator = self._pause_generator is not None
+
         if self._pause_cr is not None:
             self._pause_cr.kill()
             self._pause_cr = None
@@ -415,6 +417,9 @@ class AxiStreamPause:
 
         if self._pause_generator is not None:
             self._pause_cr = cocotb.start_soon(self._run_pause())
+        elif had_generator:
+            # Release stale generator-driven backpressure, not manual pause.
+            self.pause = False
 
     def clear_pause_generator(self):
         self.set_pause_generator(None)

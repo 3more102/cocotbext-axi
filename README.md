@@ -294,7 +294,7 @@ Note: _byte_size_, _byte_lanes_, `len(tdata)`, and `len(tkeep)` are all related,
 * `wait()`: wait for idle (source)
 * `wait(timeout=0, timeout_unit='ns')`: wait for frame received (sink)
 * `set_pause_generator(generator)`: set generator for pause signal, generator will be advanced on every clock cycle (source/sink)
-* `clear_pause_generator()`: remove generator for pause signal (source/sink)
+* `clear_pause_generator()`: remove generator for pause signal and release its last pause value (source/sink); manual pause is unchanged if no generator was set
 
 #### `AxiStreamBus` object
 

@@ -31,7 +31,7 @@ import sys
 import pytest
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import RisingEdge
+from cocotb.triggers import RisingEdge, with_timeout
 from cocotb_tools.runner import get_runner
 
 from cocotbext.axi import AxiStreamFrame, AxiStreamBus, AxiStreamSource, AxiStreamSink, AxiStreamMonitor
@@ -139,6 +139,64 @@ async def run_test(dut, payload_lengths=None, payload_data=None, idle_inserter=N
 
     await RisingEdge(dut.clk)
     await RisingEdge(dut.clk)
+
+
+@cocotb.test()
+@cocotb.parametrize(("endpoint", ["source", "sink"]), ("finite", [False, True]))
+async def test_clear_pause_generator(dut, endpoint, finite):
+    tb = TB(dut)
+    await tb.reset()
+    interface = getattr(tb, endpoint)
+    interface.set_pause_generator(iter([True]) if finite else itertools.repeat(True))
+    for _ in range(4):
+        await RisingEdge(dut.clk)
+    assert interface.pause
+
+    payload = bytes(range(13))
+    await tb.source.send(payload)
+    for _ in range(4):
+        await RisingEdge(dut.clk)
+    assert tb.sink.empty()
+
+    interface.clear_pause_generator()
+    received = await with_timeout(tb.sink.recv(), 100, "ns")
+    assert received.tdata == payload
+    assert not interface.pause
+
+
+
+@cocotb.test()
+@cocotb.parametrize(("endpoint", ["source", "sink"]))
+async def test_replace_pause_generator(dut, endpoint):
+    tb = TB(dut)
+    await tb.reset()
+    interface = getattr(tb, endpoint)
+
+    # Replacing a running generator with one yielding False already resumes
+    # the interface and should continue to work without a reset.
+    interface.set_pause_generator(itertools.repeat(True))
+    for _ in range(4):
+        await RisingEdge(dut.clk)
+    assert interface.pause
+    interface.set_pause_generator(itertools.repeat(False))
+    payload = bytes(range(13))
+    await tb.source.send(payload)
+    received = await with_timeout(tb.sink.recv(), 100, "ns")
+    assert received.tdata == payload
+    assert not interface.pause
+    interface.clear_pause_generator()
+
+
+@cocotb.test()
+async def test_clear_pause_generator_without_owner(dut):
+    tb = TB(dut)
+    await tb.reset()
+    tb.sink.pause = True
+    tb.sink.clear_pause_generator()
+    assert tb.sink.pause
+    tb.sink.pause = False
+    await tb.source.send(b"control")
+    assert (await with_timeout(tb.sink.recv(), 100, "ns")).tdata == b"control"
 
 
 # cocotb-test
