@@ -23,6 +23,7 @@ THE SOFTWARE.
 """
 
 import logging
+from copy import copy
 
 import cocotb
 from cocotb.queue import Queue, QueueFull
@@ -677,6 +678,36 @@ class AxiStreamMonitor(AxiStreamBase):
             await event
             self.wake_event.set()
 
+    def _sample_tdata(self, tkeep):
+        tdata = self.bus.tdata.value
+        try:
+            return int(tdata)
+        except ValueError:
+            if tkeep is None:
+                raise
+
+            # Null bytes (TKEEP=0) need not contain a resolvable value.
+            # Work on the sampled value only, preserving known masked bytes
+            # and allowing conversion to reject unknown bits in kept bytes.
+            bits = list(str(tdata))
+            for offset in range(self.byte_lanes):
+                if not ((tkeep >> offset) & 1):
+                    start = len(bits) - (offset + 1) * self.byte_size
+                    for bit in range(start, start + self.byte_size):
+                        if bits[bit].upper() not in "01LH":
+                            bits[bit] = "0"
+
+            try:
+                if isinstance(tdata, LogicArray):
+                    return int(LogicArray("".join(bits)))
+            except NameError:
+                pass
+
+            # cocotb 1.x BinaryValue: preserve the sampled value's type.
+            tdata = copy(tdata)
+            tdata.binstr = "".join(bits)
+            return int(tdata)
+
     async def _run(self):
         frame = None
         self.active = False
@@ -709,10 +740,13 @@ class AxiStreamMonitor(AxiStreamBase):
                     frame.sim_time_start = get_sim_time()
                     self.active = True
 
+                tkeep = int(self.bus.tkeep.value) if has_tkeep else None
+                tdata = self._sample_tdata(tkeep)
+
                 for offset in range(self.byte_lanes):
-                    frame.tdata.append((int(self.bus.tdata.value) >> (offset * self.byte_size)) & self.byte_mask)
+                    frame.tdata.append((tdata >> (offset * self.byte_size)) & self.byte_mask)
                     if has_tkeep:
-                        frame.tkeep.append((int(self.bus.tkeep.value) >> offset) & 1)
+                        frame.tkeep.append((tkeep >> offset) & 1)
                     if has_tid:
                         frame.tid.append(int(self.bus.tid.value))
                     if has_tdest:
@@ -810,10 +844,13 @@ class AxiStreamSink(AxiStreamMonitor, AxiStreamPause):
                     frame.sim_time_start = get_sim_time()
                     self.active = True
 
+                tkeep = int(self.bus.tkeep.value) if has_tkeep else None
+                tdata = self._sample_tdata(tkeep)
+
                 for offset in range(self.byte_lanes):
-                    frame.tdata.append((int(self.bus.tdata.value) >> (offset * self.byte_size)) & self.byte_mask)
+                    frame.tdata.append((tdata >> (offset * self.byte_size)) & self.byte_mask)
                     if has_tkeep:
-                        frame.tkeep.append((int(self.bus.tkeep.value) >> offset) & 1)
+                        frame.tkeep.append((tkeep >> offset) & 1)
                     if has_tid:
                         frame.tid.append(int(self.bus.tid.value))
                     if has_tdest:
