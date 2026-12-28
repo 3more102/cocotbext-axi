@@ -30,10 +30,17 @@ class Reset:
     def _init_reset(self, reset_signal=None, active_level=True):
         self._local_reset = False
         self._ext_reset = False
-        self._reset_state = True
+        self._reset_state = None
 
         if reset_signal is not None:
-            cocotb.start_soon(self._run_reset(reset_signal, bool(active_level)))
+            active_level = bool(active_level)
+            # A signal can already be asserted before the model is constructed.
+            # Unknown values retain the default state until a known sample arrives.
+            try:
+                self._ext_reset = bool(int(reset_signal.value)) == active_level
+            except ValueError:
+                pass
+            cocotb.start_soon(self._run_reset(reset_signal, active_level))
 
         self._update_reset()
 
@@ -56,14 +63,13 @@ class Reset:
 
     async def _run_reset(self, reset_signal, active_level):
         while True:
-            await Edge(reset_signal)
+            # Sample once when the watcher starts, as well as after every edge.
+            # This covers a change between construction and coroutine scheduling.
             try:
                 level = bool(int(reset_signal.value))
             except ValueError:
-                continue
-            if level:
-                self._ext_reset = active_level
-                self._update_reset()
+                pass
             else:
-                self._ext_reset = not active_level
+                self._ext_reset = level == active_level
                 self._update_reset()
+            await Edge(reset_signal)
