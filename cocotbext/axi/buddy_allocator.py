@@ -38,29 +38,24 @@ class BuddyAllocator:
 
         size = max(size, self.min_alloc)
 
-        bucket = (size-1).bit_length()
-        orig_bucket = bucket
+        orig_bucket = (size-1).bit_length()
 
-        while bucket < len(self.free_lists):
-            if not self.free_lists[bucket]:
-                # find free block
-                bucket += 1
-                continue
+        for bucket in range(orig_bucket, len(self.free_lists)):
+            for index, block in enumerate(self.free_lists[bucket]):
+                # The root buddy block can be larger than the actual pool.
+                # Keep its padding in the free-list tree for coalescing, but
+                # never allocate a requested interval extending into it.
+                if block+size > self.size:
+                    continue
 
-            while bucket > orig_bucket:
-                # split block
-                block = self.free_lists[bucket].pop(0)
-                bucket -= 1
-                self.free_lists[bucket].append(block)
-                self.free_lists[bucket].append(block+2**bucket)
+                self.free_lists[bucket].pop(index)
+                while bucket > orig_bucket:
+                    # Split the selected block, retaining the left child.
+                    bucket -= 1
+                    self.free_lists[bucket].append(block+2**bucket)
 
-            if self.free_lists[bucket]:
-                # allocate
-                block = self.free_lists[bucket].pop(0)
                 self.allocations[block] = bucket
                 return block
-
-            break
 
         raise Exception("out of memory")
 
