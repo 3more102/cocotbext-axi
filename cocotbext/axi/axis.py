@@ -56,7 +56,10 @@ class AxiStreamFrame:
             else:
                 self.tdata = list(tdata.tdata)
             if tdata.tkeep is not None:
-                self.tkeep = list(tdata.tkeep)
+                if type(tdata.tkeep) in (int, bool):
+                    self.tkeep = tdata.tkeep
+                else:
+                    self.tkeep = list(tdata.tkeep)
             if tdata.tid is not None:
                 if type(tdata.tid) in (int, bool):
                     self.tid = tdata.tid
@@ -96,7 +99,10 @@ class AxiStreamFrame:
         n = len(self.tdata)
 
         if self.tkeep is not None:
-            self.tkeep = self.tkeep[:n] + [self.tkeep[-1]]*(n-len(self.tkeep))
+            if type(self.tkeep) in (int, bool):
+                self.tkeep = [self.tkeep]*n
+            else:
+                self.tkeep = self.tkeep[:n] + [self.tkeep[-1]]*(n-len(self.tkeep))
         else:
             self.tkeep = [1]*n
 

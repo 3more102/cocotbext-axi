@@ -307,7 +307,7 @@ The `AxiStreamFrame` object is a container for a frame to be transferred via AXI
 Attributes:
 
 * `tdata`: bytes, bytearray, or list
-* `tkeep`: tkeep field, optional; list, each entry qualifies the corresponding entry in `tdata`.  Can be used to insert gaps on the source side.
+* `tkeep`: tkeep field, optional; int or list, each entry qualifies the corresponding entry in `tdata`. An int is applied to every entry.  Can be used to insert gaps on the source side.
 * `tid`: tid field, optional; int or list with one entry per `tdata`, last value used per cycle when sending.
 * `tdest`: tdest field, optional; int or list with one entry per `tdata`, last value used per cycle when sending.
 * `tuser`: tuser field, optional; int or list with one entry per `tdata`, last value used per cycle when sending.
