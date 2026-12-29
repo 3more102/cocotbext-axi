@@ -272,10 +272,7 @@ class AddressSpace(Region):
 
     def find_regions(self, address, length=1):
         regions = []
-        if address < 0 or address >= self.size:
-            raise ValueError("address out of range")
-        if length < 0:
-            raise ValueError("invalid length")
+        self.check_range(address, length)
         length = max(length, 1)
         for (base, size, translate, region) in self.regions:
             if address < base+size and base < address+length:
