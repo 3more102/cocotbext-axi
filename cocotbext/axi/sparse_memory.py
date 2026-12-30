@@ -56,6 +56,12 @@ class SparseMemory:
             raise ValueError("address out of range")
         if address+len(data) > self.size:
             raise ValueError("operation out of range")
+        # Normalize the complete payload before touching any page.  In
+        # particular, multi-byte buffers are addressed by bytes, not items,
+        # and an invalid later item must not partially update earlier pages.
+        data = bytes(data)
+        if address+len(data) > self.size:
+            raise ValueError("operation out of range")
         offset = 0
         length = len(data)
         while length > 0:
