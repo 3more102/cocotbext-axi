@@ -174,7 +174,13 @@ class AxiStreamFrame:
             return False
 
         if self.tkeep is not None and other.tkeep is not None:
-            if self.tkeep != other.tkeep:
+            if type(self.tkeep) in (int, bool) and type(other.tkeep) is list:
+                if any(self.tkeep != k for k in other.tkeep):
+                    return False
+            elif type(other.tkeep) in (int, bool) and type(self.tkeep) is list:
+                if any(other.tkeep != k for k in self.tkeep):
+                    return False
+            elif self.tkeep != other.tkeep:
                 return False
 
         if self.tid is not None and other.tid is not None:
