@@ -125,7 +125,7 @@ class AxiStreamFrame:
             self.tuser = [0]*n
 
     def compact(self):
-        if len(self.tkeep):
+        if self.tkeep is not None and len(self.tkeep):
             # remove tkeep=0 bytes
             for k in range(len(self.tdata)-1, -1, -1):
                 if not self.tkeep[k]:
@@ -145,20 +145,14 @@ class AxiStreamFrame:
 
         # clean up other sideband signals
         # either remove or consolidate if values are identical
-        if len(self.tid) == 0:
-            self.tid = None
-        elif all(self.tid[0] == i for i in self.tid):
-            self.tid = self.tid[0]
-
-        if len(self.tdest) == 0:
-            self.tdest = None
-        elif all(self.tdest[0] == i for i in self.tdest):
-            self.tdest = self.tdest[0]
-
-        if len(self.tuser) == 0:
-            self.tuser = None
-        elif all(self.tuser[0] == i for i in self.tuser):
-            self.tuser = self.tuser[0]
+        for field in ("tid", "tdest", "tuser"):
+            value = getattr(self, field)
+            if value is None or type(value) in (int, bool):
+                continue
+            if len(value) == 0:
+                setattr(self, field, None)
+            elif all(value[0] == i for i in value):
+                setattr(self, field, value[0])
 
     def handle_tx_complete(self):
         if isinstance(self.tx_complete, Event):
