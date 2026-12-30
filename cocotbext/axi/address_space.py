@@ -295,8 +295,24 @@ class AddressSpace(Region):
             region._base = None
         self.regions.append((base, size, offset, region))
 
-    async def read(self, address, length, **kwargs):
+    def _find_access_regions(self, address, length):
         regions = self.find_regions(address, length)
+        if not regions:
+            raise Exception("Invalid address")
+        # Validate map coverage before the first callback, including targets
+        # whose reads have side effects. This does not roll back errors from
+        # regions themselves.
+        end = address + length
+        for base, size, _, _ in regions:
+            if base > address:
+                raise Exception("Invalid address")
+            address = max(address, base+size)
+            if address >= end:
+                return regions
+        raise Exception("Invalid address")
+
+    async def read(self, address, length, **kwargs):
+        regions = self._find_access_regions(address, length)
         data = bytearray()
         if not regions:
             raise Exception("Invalid address")
@@ -318,7 +334,7 @@ class AddressSpace(Region):
     async def write(self, address, data, **kwargs):
         start = 0
         length = len(data)
-        regions = self.find_regions(address, length)
+        regions = self._find_access_regions(address, length)
         if not regions:
             raise Exception("Invalid address")
         for base, size, offset, region in regions:
