@@ -22,6 +22,8 @@ THE SOFTWARE.
 
 """
 
+import sys
+
 from .sparse_memory import SparseMemory
 from .utils import hexdump, hexdump_lines, hexdump_str
 
@@ -32,7 +34,9 @@ class Memory:
             self.mem = mem
         else:
             self.mem = SparseMemory(size)
-        self.size = len(self.mem)
+        # SparseMemory's logical capacity can exceed Py_ssize_t, which
+        # Python requires for len().  The documented default is 2**64 bytes.
+        self.size = self.mem.size if isinstance(self.mem, SparseMemory) else len(self.mem)
         super().__init__(**kwargs)
 
     def read(self, address, length):
@@ -92,10 +96,16 @@ class Memory:
         return self.read_qwords(address, 1, byteorder)[0]
 
     def hexdump(self, address, length, prefix=""):
+        if isinstance(self.mem, SparseMemory) and self.size > sys.maxsize:
+            return self.mem.hexdump(address, length, prefix=prefix)
         hexdump(self.mem, address, length, prefix=prefix)
 
     def hexdump_lines(self, address, length, prefix=""):
+        if isinstance(self.mem, SparseMemory) and self.size > sys.maxsize:
+            return self.mem.hexdump_lines(address, length, prefix=prefix)
         return hexdump_lines(self.mem, address, length, prefix=prefix)
 
     def hexdump_str(self, address, length, prefix=""):
+        if isinstance(self.mem, SparseMemory) and self.size > sys.maxsize:
+            return self.mem.hexdump_str(address, length, prefix=prefix)
         return hexdump_str(self.mem, address, length, prefix=prefix)
