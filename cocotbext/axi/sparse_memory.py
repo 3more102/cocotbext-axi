@@ -93,7 +93,7 @@ class SparseMemory:
         elif isinstance(key, slice):
             start, stop, step = key.indices(self.size)
             if step == 1:
-                return self.read(start, stop-start)
+                return self.read(start, stop-start) if stop > start else b""
             else:
                 raise IndexError("specified step size is not supported")
 
@@ -104,8 +104,9 @@ class SparseMemory:
             start, stop, step = key.indices(self.size)
             if step == 1:
                 value = bytes(value)
-                if stop-start != len(value):
+                if max(0, stop-start) != len(value):
                     raise IndexError("slice assignment is wrong size")
-                return self.write(start, value)
+                if value:
+                    return self.write(start, value)
             else:
                 raise IndexError("specified step size is not supported")
