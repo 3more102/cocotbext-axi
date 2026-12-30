@@ -177,7 +177,12 @@ class WindowPool(Window):
         self.allocator = BuddyAllocator(size)
 
     def alloc_window(self, size, window_type=None):
-        return self.create_window(self.allocator.alloc(size), size, window_type)
+        offset = self.allocator.alloc(size)
+        try:
+            return self.create_window(offset, size, window_type)
+        except BaseException:
+            self.allocator.free(offset)
+            raise
 
 
 class Region(MemoryInterface):
@@ -357,6 +362,10 @@ class Pool(AddressSpace):
     def alloc_region(self, size, region_type=None):
         region_type = region_type or self.region_type or MemoryRegion
         base = self.allocator.alloc(size)
-        region = region_type(size)
-        self.register_region(region, base)
+        try:
+            region = region_type(size)
+            self.register_region(region, base)
+        except BaseException:
+            self.allocator.free(base)
+            raise
         return region
