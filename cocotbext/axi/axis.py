@@ -94,6 +94,13 @@ class AxiStreamFrame:
     def normalize(self):
         # normalize all sideband signals to the same size as tdata
         n = len(self.tdata)
+        if n == 0:
+            # No elements need replication, including on repeated normalization.
+            self.tkeep = []
+            self.tid = []
+            self.tdest = []
+            self.tuser = []
+            return
 
         if self.tkeep is not None:
             self.tkeep = self.tkeep[:n] + [self.tkeep[-1]]*(n-len(self.tkeep))
