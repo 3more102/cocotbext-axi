@@ -23,6 +23,7 @@ THE SOFTWARE.
 """
 
 import mmap
+from inspect import isawaitable
 
 from .buddy_allocator import BuddyAllocator
 from .sparse_memory import SparseMemory
@@ -252,16 +253,13 @@ class PeripheralRegion(Region):
         self.obj = obj
 
     async def _read(self, address, length, **kwargs):
-        try:
-            return await self.obj.read(address, length, **kwargs)
-        except TypeError:
-            return self.obj.read(address, length, **kwargs)
+        result = self.obj.read(address, length, **kwargs)
+        return await result if isawaitable(result) else result
 
     async def _write(self, address, data, **kwargs):
-        try:
-            await self.obj.write(address, data, **kwargs)
-        except TypeError:
-            self.obj.write(address, data, **kwargs)
+        result = self.obj.write(address, data, **kwargs)
+        if isawaitable(result):
+            await result
 
 
 class AddressSpace(Region):
